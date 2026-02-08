@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSDS Alicorp - Final</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 15px; text-align: center; background: #ddd; cursor: pointer; border-radius: 8px; font-weight: bold; }
+        .tab.active { background: #0056b3; color: white; }
+        #buscador { width: 100%; padding: 15px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .item { background: white; padding: 15px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; border-left: 5px solid #0056b3; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; position: relative; }
+        .rombo { position: relative; width: 120px; height: 120px; margin: 20px auto; }
+        .c { width: 60px; height: 60px; position: absolute; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 20px; border: 1px solid #ccc; }
+        .rojo { background: #ff4d4d; top: 0; left: 30px; transform: rotate(45deg); }
+        .azul { background: #4d94ff; top: 30px; left: 0; transform: rotate(45deg); }
+        .amar { background: #ffff4d; top: 30px; left: 60px; transform: rotate(45deg); }
+        .blan { background: #fff; top: 60px; left: 30px; transform: rotate(45deg); }
+        .v { transform: rotate(-45deg); }
+        .btn { display: block; margin-top: 20px; padding: 15px; background: #007bff; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; }
+        #status { text-align: center; font-size: 0.8em; margin-bottom: 10px; color: #28a745; }
+    </style>
+</head>
+<body>
+
+    <h2 style="text-align:center; margin-bottom:5px;">Gestión de HSDS - Alicorp</h2>
+    <div id="status">Conectando...</div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="cambiarArea('LAB')" id="t-lab">🧪 LABORATORIO</div>
+        <div class="tab" onclick="cambiarArea('PLANTA')" id="t-pla">🏭 PLANTA</div>
+    </div>
+
+    <input type="text" id="buscador" placeholder="🔍 Buscar producto..." onkeyup="ejecutarBusqueda()">
+
+    <div id="lista">Cargando base de datos...</div>
+
+    <div id="modal" class="modal" onclick="if(event.target==this)this.style.display='none'">
+        <div class="modal-content">
+            <span style="position:absolute; top:10px; right:15px; cursor:pointer; font-size:24px;" onclick="document.getElementById('modal').style.display='none'">&times;</span>
+            <h3 id="m-tit" style="margin-top:0;"></h3>
+            <div class="rombo">
+                <div class="c rojo"><span class="v" id="m-i">0</span></div>
+                <div class="c azul"><span class="v" id="m-s">0</span></div>
+                <div class="c amar"><span class="v" id="m-r">0</span></div>
+                <div class="c blan"><span class="v" id="m-e"></span></div>
+            </div>
+            <a id="m-link" href="#" target="_blank" class="btn">📄 DESCARGAR MSDS</a>
+        </div>
+    </div>
+
+    <script>
+        const URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR-Cw9iErKS6hBbe5BRnt-xrz6kTynOQcM00zqG-NP3sG7K1C3589jmPPm7S2EdH1_d5YeeBgiblNoo/pub?output=csv';
+        let todosLosDatos = [];
+        let filtroArea = 'LAB';
+
+        async function inicializar() {
+            try {
+                const res = await fetch(URL + '&cache=' + Date.now());
+                const csv = await res.text();
+                const filas = csv.split(/\r?\n/).slice(1);
+                
+                todosLosDatos = filas.map(f => {
+                    const c = f.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                    const limpiar = (v) => v ? v.replace(/"/g, '').trim() : "";
+                    return {
+                        nombre: limpiar(c[0]),
+                        salud: limpiar(c[1]) || "0",
+                        inflam: limpiar(c[2]) || "0",
+                        react: limpiar(c[3]) || "0",
+                        especial: limpiar(c[4]) || "",
+                        area: limpiar(c[5]).toUpperCase(),
+                        link: limpiar(c[6])
+                    };
+                }).filter(p => p.nombre !== "");
+                
+                document.getElementById('status').innerText = "Conectado al Excel ✅";
+                renderizar();
+            } catch (e) { 
+                document.getElementById('lista').innerText = "Error al cargar. Revisa tu conexión."; 
+            }
+        }
+
+        function cambiarArea(a) {
+            filtroArea = a;
+            document.getElementById('t-lab').className = a === 'LAB' ? 'tab active' : 'tab';
+            document.getElementById('t-pla').className = a === 'PLANTA' ? 'tab active' : 'tab';
+            renderizar();
+        }
+
+        function renderizar(datosFiltrados = null) {
+            const contenedor = document.getElementById('lista');
+            contenedor.innerHTML = "";
+            
+            // Filtro flexible: comprueba si la columna área contiene la palabra clave
+            const items = datosFiltrados || todosLosDatos.filter(p => p.area.includes(filtroArea));
+            
+            if(items.length === 0) {
+                contenedor.innerHTML = `<p style='text-align:center; color:gray; padding:20px;'>No se encontraron productos en ${filtroArea}.</p>`;
+                return;
+            }
+
+            items.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'item';
+                div.innerHTML = `<strong>${p.nombre}</strong> <span>⇨</span>`;
+                div.onclick = () => {
+                    document.getElementById('m-tit').innerText = p.nombre;
+                    document.getElementById('m-s').innerText = p.salud;
+                    document.getElementById('m-i').innerText = p.inflam;
+                    document.getElementById('m-r').innerText = p.react;
+                    document.getElementById('m-e').innerText = p.especial === "-" ? "" : p.especial;
+                    document.getElementById('m-link').href = p.link;
+                    document.getElementById('modal').style.display = 'flex';
+                };
+                contenedor.appendChild(div);
+            });
+        }
+
+        function ejecutarBusqueda() {
+            const busqueda = document.getElementById('buscador').value.toLowerCase();
+            const filtrados = todosLosDatos.filter(p => 
+                p.area.includes(filtroArea) && 
+                p.nombre.toLowerCase().includes(busqueda)
+            );
+            renderizar(filtrados);
+        }
+
+        inicializar();
+    </script>
+</body>
+</html>
