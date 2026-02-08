@@ -48,7 +48,7 @@
                 <div class="c amar"><span class="v" id="m-r">0</span></div>
                 <div class="c blan"><span class="v" id="m-e"></span></div>
             </div>
-            <a id="m-link" href="#" target="_blank" class="btn">📄 DESCARGAR MSDS</a>
+            <a id="m-link" href="#" target="_blank" class="btn">📄 VER MSDS</a>
         </div>
     </div>
 
@@ -80,7 +80,7 @@
                 document.getElementById('status').innerText = "Conectado al Excel ✅";
                 renderizar();
             } catch (e) { 
-                document.getElementById('lista').innerText = "Error al cargar. Revisa tu conexión."; 
+                document.getElementById('lista').innerText = "Error al cargar."; 
             }
         }
 
@@ -95,7 +95,7 @@
             const contenedor = document.getElementById('lista');
             contenedor.innerHTML = "";
             
-            // Filtro flexible: comprueba si la columna área contiene la palabra clave
+            // Filtro que acepta cualquier texto que CONTENGA 'LAB' o 'PLANTA'
             const items = datosFiltrados || todosLosDatos.filter(p => p.area.includes(filtroArea));
             
             if(items.length === 0) {
@@ -112,7 +112,7 @@
                     document.getElementById('m-s').innerText = p.salud;
                     document.getElementById('m-i').innerText = p.inflam;
                     document.getElementById('m-r').innerText = p.react;
-                    document.getElementById('m-e').innerText = p.especial === "-" ? "" : p.especial;
+                    document.getElementById('m-e').innerText = (p.especial === "-" || p.especial === "0") ? "" : p.especial;
                     document.getElementById('m-link').href = p.link;
                     document.getElementById('modal').style.display = 'flex';
                 };
